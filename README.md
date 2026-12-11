@@ -6,9 +6,9 @@
 
 Inspect and extract embedded modules from [Bun compiled binaries](https://bun.sh/docs/bundler/executables) (`bun build --compile`).
 
-When you compile a JavaScript/TypeScript project with `bun build --compile`, Bun bundles your source code, bytecode, WASM files, native addons, and other assets into a single standalone executable. **unbun** lets you look inside these binaries, list all embedded modules, preview their contents, and extract them to disk.
+When you compile a JavaScript/TypeScript project with `bun build --compile`, Bun bundles your source code, bytecode, WASM files, native addons, and other assets into a single standalone executable. **unbun** lets you look inside these binaries, list all embedded modules, preview their contents, and extract them to disk. It cannot recover the code of [ahead-of-time (AOT) builds](#ahead-of-time-aot-builds) (`bun build --compile --aot`), which hold machine code instead of JavaScript.
 
-[cc2js](https://github.com/cc-friend/cc2js) is a CLI tool based on unbun, it can convert any Bun-compiled Claude Code into a pure-Node build that runs on plain Node v18 or later.
+[cc2js](https://github.com/cc-friend/cc2js) is a CLI tool based on unbun, it can convert Bun-compiled Claude Code (up to 2.1.337, see [AOT builds](#ahead-of-time-aot-builds)) into a pure-Node build that runs on plain Node v18 or later.
 
 ## Install
 
@@ -329,6 +329,12 @@ Several layouts have shipped as Bun evolved. unbun auto-detects all of them by s
 | Midsize | 32 B | 36 B | Bun ~1.2 | + Offsets `compile_exec_argv_ptr` / `flags` |
 | Extended | 32 B | 52 B | Bun ~1.3+ | + `module_info` / `bytecode_origin_path` / `side` |
 
+### Ahead-of-time (AOT) builds
+
+Bun can also compile a program ahead of time ([`bun build --compile --aot`](https://bun.com/docs/compiler/aot), or `bun compile`): its JavaScript is turned into machine code at build time. Such a binary still has the same embedded blob, and unbun parses it like any other. The module table, the assets and the native addons are all there. But the JavaScript modules are empty: no source, no bytecode. Their code now lives in the executable as machine code, and unbun cannot turn that back into JavaScript.
+
+`unbun list` (and `preview` of an empty module) prints a note when every JavaScript module is empty like this. Claude Code is built this way from 2.1.339 on, which is why [cc2js](https://github.com/cc-friend/cc2js) stops at 2.1.337.
+
 ## Supported Platforms
 
 unbun supports Bun compiled binaries from **all platforms** and **all Bun versions**:
@@ -337,6 +343,7 @@ unbun supports Bun compiled binaries from **all platforms** and **all Bun versio
 - **macOS** (x64, arm64): Mach-O
 - **Windows** (x64, arm64): PE
 - **Bun versions**: 1.0 through the latest canary: every module graph layout (see [How It Works](#how-it-works)) is auto-detected
+- **Not supported**: the code of [ahead-of-time (AOT) builds](#ahead-of-time-aot-builds), which is machine code, not JavaScript
 
 ## Development
 
@@ -368,7 +375,7 @@ Pushing the resulting `v*` tag triggers the **Publish** workflow, which re-runs 
 
 ## Related Projects
 
-- [cc2js](https://github.com/cc-friend/cc2js): Convert any Bun-compiled Claude Code into a pure-Node build that runs on plain Node v18 or later
+- [cc2js](https://github.com/cc-friend/cc2js): Convert Bun-compiled Claude Code (up to 2.1.337) into a pure-Node build that runs on plain Node v18 or later
 - [Bun Standalone Executables docs](https://bun.sh/docs/bundler/executables): Official Bun documentation
 
 ## License

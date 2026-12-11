@@ -6,9 +6,9 @@
 
 Inspectez et extrayez les modules embarqués des [binaires compilés par Bun](https://bun.sh/docs/bundler/executables) (`bun build --compile`).
 
-Lorsque vous compilez un projet JavaScript/TypeScript avec `bun build --compile`, Bun regroupe votre code source, le bytecode, les fichiers WASM, les modules natifs et d'autres ressources dans un unique exécutable autonome. **unbun** vous permet d'inspecter l'intérieur de ces binaires, de lister tous les modules embarqués, de prévisualiser leur contenu et de les extraire sur le disque.
+Lorsque vous compilez un projet JavaScript/TypeScript avec `bun build --compile`, Bun regroupe votre code source, le bytecode, les fichiers WASM, les modules natifs et d'autres ressources dans un unique exécutable autonome. **unbun** vous permet d'inspecter l'intérieur de ces binaires, de lister tous les modules embarqués, de prévisualiser leur contenu et de les extraire sur le disque. Il ne peut pas récupérer le code des [builds compilés à l'avance (AOT)](#builds-compilés-à-lavance-aot) (`bun build --compile --aot`), qui contiennent du code machine et non du JavaScript.
 
-[cc2js](https://github.com/cc-friend/cc2js) est un outil CLI basé sur unbun, il peut convertir n'importe quel Claude Code compilé avec Bun en une version pure Node qui fonctionne sur un simple Node v18 ou ultérieur.
+[cc2js](https://github.com/cc-friend/cc2js) est un outil CLI basé sur unbun, il peut convertir Claude Code compilé avec Bun (jusqu'à la 2.1.337, voir [Builds AOT](#builds-compilés-à-lavance-aot)) en une version pure Node qui fonctionne sur un simple Node v18 ou ultérieur.
 
 ## Installation
 
@@ -329,6 +329,12 @@ Plusieurs dispositions se sont succédé au fil de l'évolution de Bun. unbun le
 | Intermédiaire | 32 B | 36 B | Bun ~1.2 | + Offsets `compile_exec_argv_ptr` / `flags` |
 | Étendu | 32 B | 52 B | Bun ~1.3+ | + `module_info` / `bytecode_origin_path` / `side` |
 
+### Builds compilés à l'avance (AOT)
+
+Bun peut aussi compiler un programme à l'avance ([`bun build --compile --aot`](https://bun.com/docs/compiler/aot), ou `bun compile`) : son JavaScript est transformé en code machine au moment du build. Un tel binaire contient toujours le même bloc embarqué, et unbun l'analyse comme les autres. La table des modules, les ressources et les modules natifs sont bien là. Mais les modules JavaScript sont vides : ni source, ni bytecode. Leur code se trouve désormais dans l'exécutable sous forme de code machine, et unbun ne peut pas le retransformer en JavaScript.
+
+`unbun list` (ainsi que `preview` d'un module vide) affiche un avertissement lorsque tous les modules JavaScript sont vides de cette façon. Claude Code est compilé ainsi depuis la 2.1.339, c'est pourquoi [cc2js](https://github.com/cc-friend/cc2js) s'arrête à la 2.1.337.
+
 ## Plateformes prises en charge
 
 unbun prend en charge les binaires compilés Bun de **toutes les plateformes** et de **toutes les versions de Bun** :
@@ -337,6 +343,7 @@ unbun prend en charge les binaires compilés Bun de **toutes les plateformes** e
 - **macOS** (x64, arm64) : Mach-O
 - **Windows** (x64, arm64) : PE
 - **Versions de Bun** : de la 1.0 jusqu'à la dernière version canary : chaque disposition du graphe de modules (voir [Fonctionnement](#fonctionnement)) est détectée automatiquement
+- **Non pris en charge** : le code des [builds compilés à l'avance (AOT)](#builds-compilés-à-lavance-aot), qui est du code machine, pas du JavaScript
 
 ## Développement
 
@@ -368,7 +375,7 @@ Le push du tag `v*` résultant déclenche le workflow **Publish**, qui relance l
 
 ## Projets connexes
 
-- [cc2js](https://github.com/cc-friend/cc2js) : Convertir n'importe quel Claude Code compilé avec Bun en une version pure Node qui fonctionne sur un simple Node v18 ou ultérieur
+- [cc2js](https://github.com/cc-friend/cc2js) : Convertir Claude Code compilé avec Bun (jusqu'à la 2.1.337) en une version pure Node qui fonctionne sur un simple Node v18 ou ultérieur
 - [Documentation des exécutables autonomes Bun](https://bun.sh/docs/bundler/executables) : Documentation officielle de Bun
 
 ## Licence

@@ -6,9 +6,9 @@
 
 检查并提取 [Bun编译的二进制文件](https://bun.sh/docs/bundler/executables)（`bun build --compile`）中的嵌入式模块。
 
-当你使用 `bun build --compile` 编译一个 JavaScript/TypeScript 项目时，Bun 会把你的源代码、字节码、WASM 文件、原生插件以及其他资源打包进单个独立可执行文件中。**unbun** 让你能够查看这些二进制文件的内部，列出所有嵌入式模块，预览它们的内容，并将它们提取到磁盘上。
+当你使用 `bun build --compile` 编译一个 JavaScript/TypeScript 项目时，Bun 会把你的源代码、字节码、WASM 文件、原生插件以及其他资源打包进单个独立可执行文件中。**unbun** 让你能够查看这些二进制文件的内部，列出所有嵌入式模块，预览它们的内容，并将它们提取到磁盘上。但它无法还原[提前编译（AOT）构建](#提前编译aot构建)（`bun build --compile --aot`）的代码，因为那里面是机器码，不是 JavaScript。
 
-[cc2js](https://github.com/cc-friend/cc2js) 是一个基于 unbun 的 CLI 工具，它可以把任意经 Bun 编译的 Claude Code 转换为纯 Node 构建，从而在普通的 Node v18 及以上版本上运行。
+[cc2js](https://github.com/cc-friend/cc2js) 是一个基于 unbun 的 CLI 工具，它可以把经 Bun 编译的 Claude Code（截至 2.1.337，见 [AOT 构建](#提前编译aot构建)）转换为纯 Node 构建，从而在普通的 Node v18 及以上版本上运行。
 
 ## 安装
 
@@ -329,6 +329,12 @@ Bun 编译二进制文件采用一种源自 Bun 开源代码 [`StandaloneModuleG
 | 中等 | 32 B | 36 B | Bun ~1.2 | + Offsets 的 `compile_exec_argv_ptr` / `flags` |
 | 扩展 | 32 B | 52 B | Bun ~1.3+ | + `module_info` / `bytecode_origin_path` / `side` |
 
+### 提前编译（AOT）构建
+
+Bun 还可以提前编译程序（[`bun build --compile --aot`](https://bun.com/docs/compiler/aot)，或 `bun compile`）：在构建时就把 JavaScript 编译成机器码。这样的二进制仍然带着同样的内嵌数据块，unbun 也照常解析，模块表、资源文件和原生插件都在。但 JavaScript 模块是空的，既没有源码，也没有字节码。代码已经以机器码的形式放在可执行文件里，unbun 无法把它还原成 JavaScript。
+
+当所有 JavaScript 模块都是这样的空模块时，`unbun list`（以及对空模块的 `preview`）会给出提示。Claude Code 从 2.1.339 起就是这样构建的，所以 [cc2js](https://github.com/cc-friend/cc2js) 只支持到 2.1.337。
+
 ## 支持的平台
 
 unbun 支持来自**所有平台**和**所有 Bun 版本**的 Bun 编译二进制文件：
@@ -337,6 +343,7 @@ unbun 支持来自**所有平台**和**所有 Bun 版本**的 Bun 编译二进�
 - **macOS**（x64、arm64）：Mach-O
 - **Windows**（x64、arm64）：PE
 - **Bun 版本**：从 1.0 到最新的 canary：每一种模块图布局（参见[工作原理](#工作原理)）都会被自动检测
+- **不支持**：[提前编译（AOT）构建](#提前编译aot构建)的代码，那是机器码，不是 JavaScript
 
 ## 开发
 
@@ -368,7 +375,7 @@ bun run release:major   # 1.0.0 -> 2.0.0
 
 ## 相关项目
 
-- [cc2js](https://github.com/cc-friend/cc2js)：把任意经 Bun 编译的 Claude Code 转换为纯 Node 构建，从而在普通的 Node v18 及以上版本上运行
+- [cc2js](https://github.com/cc-friend/cc2js)：把经 Bun 编译的 Claude Code（截至 2.1.337）转换为纯 Node 构建，从而在普通的 Node v18 及以上版本上运行
 - [Bun Standalone Executables docs](https://bun.sh/docs/bundler/executables)：Bun 官方文档
 
 ## 许可证

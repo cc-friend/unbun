@@ -20,6 +20,24 @@ function formatSize(bytes: number): string {
 	return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
+// An ahead-of-time build (`bun build --compile --aot`, e.g. Claude Code 2.1.339+)
+// keeps its JS modules' names but none of their source or bytecode: the code is
+// compiled to machine code inside the executable, out of unbun's reach.
+const AOT_NOTE =
+	"Note: no JavaScript module here has source or bytecode. This looks like an ahead-of-time (AOT) build " +
+	"(`bun build --compile --aot`): its code is compiled to machine code, so there is no source to recover. " +
+	"The module names and the other embedded files (assets, native addons) are still listed and extracted as usual.";
+
+function isAotBuild(parsed: ReturnType<typeof parse>): boolean {
+	const code = parsed.modules.filter((m) =>
+		["js", "ts", "jsx", "tsx"].includes(m.loader),
+	);
+	return (
+		code.length > 0 &&
+		code.every((m) => m.contents_length === 0 && m.bytecode_length === 0)
+	);
+}
+
 function cmdList(filePath: string, json: boolean) {
 	const parsed = parse(filePath);
 
@@ -92,6 +110,7 @@ function cmdList(filePath: string, json: boolean) {
 			].join("  "),
 		);
 	}
+	if (isAotBuild(parsed)) console.log(`\n${AOT_NOTE}`);
 }
 
 function cmdExtract(filePath: string, outDir: string, moduleFilter?: string) {
@@ -175,6 +194,7 @@ function cmdPreview(
 	if (textLines.length > lines) {
 		console.log(`\n... (${textLines.length - lines} more lines)`);
 	}
+	if (mod.contents_length === 0 && isAotBuild(parsed)) console.log(AOT_NOTE);
 }
 
 function cmdHexdump(

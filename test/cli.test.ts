@@ -13,6 +13,7 @@ const cli = join(root, "dist", "cli.js");
 
 let dir: string;
 let fixture: string;
+let aotFixture: string;
 
 function runNode(...args: string[]): SpawnSyncReturns<string> {
 	return spawnSync("node", [cli, ...args], { cwd: root, encoding: "utf8" });
@@ -29,6 +30,16 @@ beforeAll(() => {
 	dir = mkdtempSync(join(tmpdir(), "unbun-cli-"));
 	fixture = join(dir, "app");
 	writeFileSync(fixture, buildBunBinary(sampleModules()));
+	// AOT shape: JS modules keep their names but carry no source or bytecode
+	aotFixture = join(dir, "aot-app");
+	writeFileSync(
+		aotFixture,
+		buildBunBinary([
+			{ name: "/$bunfs/root/cli", contents: "" },
+			{ name: "/$bunfs/root/worker.js", contents: "" },
+			{ name: "/$bunfs/root/notes.txt", contents: "hello", loader: 5 },
+		]),
+	);
 });
 
 describe("list", () => {
@@ -46,6 +57,25 @@ describe("list", () => {
 		expect(r.status).toBe(0);
 		expect(r.stdout).toContain("Bun Compiled Binary");
 		expect(r.stdout).toContain("/$bunfs/root/config.json");
+	});
+});
+
+describe("AOT builds", () => {
+	test("list notes an AOT build (JS modules with no source or bytecode)", () => {
+		const r = runNode("list", aotFixture);
+		expect(r.status).toBe(0);
+		expect(r.stdout).toContain("ahead-of-time (AOT) build");
+	});
+
+	test("preview of an empty AOT module says why it is empty", () => {
+		const r = runNode("preview", aotFixture, "cli");
+		expect(r.status).toBe(0);
+		expect(r.stdout).toContain("ahead-of-time (AOT) build");
+	});
+
+	test("a build with JavaScript source gets no AOT note", () => {
+		const r = runNode("list", fixture);
+		expect(r.stdout).not.toContain("ahead-of-time");
 	});
 });
 
